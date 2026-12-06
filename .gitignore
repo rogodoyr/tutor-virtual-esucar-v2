@@ -9,6 +9,8 @@
 .cxx
 local.properties
 app/build/
+backend/build/
+backend/.gradle/
 .mimocode/
 
 # Defensivo: nunca commitear credenciales ni configuracion sensible

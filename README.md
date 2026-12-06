@@ -44,6 +44,7 @@ a paso el proceso y reduce las consultas repetitivas a los profesores guia.
 | 🏗️ | **Gestion de estado** | MVVM: ViewModels + StateFlow + repositorios |
 | 💾 | **Almacenamiento local** | Room (entregables y usuarios) + DataStore (perfil y ajustes) — funciona sin conexion |
 | 📷 | **Camara nativa** | Foto de perfil con `ActivityResultContracts.TakePicture` + `FileProvider` |
+| 🌐 | **API REST (Spring Boot)** | Retrofit + Gson contra la API del proyecto (`/api/hitos`, `/api/faq`, `/api/entregables`) con Room como cache offline-first |
 | 🔔 | **Notificaciones locales** | Recordatorios programados con `AlarmManager` un dia antes de la fecha limite (permiso `POST_NOTIFICATIONS` en tiempo de ejecucion) |
 | 🎞️ | **Animaciones** | Transiciones entre pantallas, AnimatedVisibility, barra de progreso animada, colores por estado, escala al presionar tarjetas, contenido expandible en FAQ |
 
@@ -58,6 +59,7 @@ a paso el proceso y reduce las consultas repetitivas a los profesores guia.
 | **Arquitectura** | ViewModel + StateFlow | 2.9.4 | Gestion reactiva del estado (MVVM) |
 | **Persistencia** | Room (SQLite) | 2.8.5 | Base de datos relacional local (entregables, usuarios) |
 | **Persistencia** | DataStore Preferences | 1.3.0 | Perfil, ajustes y sesion persistida |
+| **Red** | Retrofit + Gson | 3.0.0 / 2.13.1 | Consumo de la API REST Spring Boot |
 | **Build** | AGP + Gradle + KSP | 9.4.1 / 9.6.0 / 2.0.2 | Compilacion, wrapper y procesamiento de Room |
 | **Testing** | JUnit 4 | 4.13.2 | 38 pruebas unitarias de validacion y autenticacion |
 
@@ -101,7 +103,8 @@ app/src/main/java/cl/esucar/tutor/
 ├── data/
 │   ├── local/                   Room: entidad, DAO y base de datos
 │   ├── datastore/               DataStore: perfil y preferencias
-│   └── repository/              Repositorios (Entregable, Guia, FAQ, Usuario)
+│   ├── repository/              Repositorios (Entregable, Guia, FAQ, Usuario)
+│   └── remote/                  Retrofit: TutorApi, DTOs y cliente HTTP
 ├── notifications/               Notificaciones locales (canal, scheduler, receiver)
 ├── navigation/                  Rutas y NavHost con transiciones
 └── ui/
@@ -142,7 +145,31 @@ el dispositivo y se cierra desde **Perfil > Cerrar sesion**.
 - **Room** (`tutor_esucar.db`):
   - `entregables` — titulo, etapa, descripcion, fecha limite, estado *(Por iniciar / En desarrollo / Enviado / Aprobado)* y recordatorio.
   - `usuarios` — nombre, correo unico, hash de contrasena (SHA-256 + salt) y rol.
+- **Room** — cache de contenidos: `hitos` y `faq` (sincronizados desde la API y disponibles sin conexion).
 - **DataStore** (`perfil_ajustes`): nombre, correo, carrera, semestre, ruta de la foto, modo oscuro y preferencia de notificaciones.
+
+## 🌐 API REST (backend Spring Boot)
+
+La app consume la API REST del proyecto: backend **Spring Boot 3.4 + H2** (Java 17),
+incluido en este repositorio en la carpeta **`backend/`**. La sincronizacion alimenta la cache Room.
+
+| Metodo | Ruta | Uso en la app |
+|---|---|---|
+| GET | `/api/hitos` | Boton **"Actualizar desde el servidor"** en la Guia |
+| GET | `/api/faq` | Banco de preguntas (se cachea con la guia) |
+| GET | `/api/entregables` | Entregables registrados en el servidor |
+| POST | `/api/entregables` | Accion **"Enviar al profesor"** en Mis entregables |
+
+**Arrancar el backend:** `cd backend` y `./gradlew bootRun` (puerto 8080). Requiere JDK 17
+(Android Studio trae uno propio; en Windows puede usarse `C:\Program Files\Java\jdk-17`).
+
+| Dispositivo | URL |
+|---|---|
+| Emulador | `http://10.0.2.2:8080/` (por defecto, `BuildConfig.API_URL`) |
+| Telefono fisico | `./gradlew assembleDebug -PapiUrl=http://IP-DE-TU-PC:8080/` (misma red WiFi) |
+
+**Modo offline:** las pantallas leen siempre de Room; sin red la app funciona con los datos
+ya sincronizados y muestra el error con opcion de reintentar.
 
 ## 🧪 Pruebas
 
