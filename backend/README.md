@@ -19,6 +19,14 @@ entregables enviados por los estudiantes al profesor guia.
 
 Queda disponible en `http://localhost:8080`.
 
+## Colección de Postman
+
+En esta carpeta está **`Tutor-ESUCAR-API.postman_collection.json`**: se importa en Postman
+(Import → File) y trae 10 requests con pruebas automáticas de todos los endpoints
+(200, 201, 400, 404, lista vacía y conteos de datos semilla).
+
+Variable incluida: `baseUrl = http://localhost:8080` (cambiar si el servidor usa otro puerto).
+
 ## Endpoints
 
 | Metodo | Ruta | Descripcion |

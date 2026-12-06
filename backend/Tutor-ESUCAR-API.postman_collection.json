@@ -1,0 +1,294 @@
+{
+  "info": {
+    "_postman_id": "7f3f2c2e-9a10-4b6e-b7d4-8b1a5c9d2e01",
+    "name": "Tutor ESUCAR API · Spring Boot",
+    "description": "Coleccion de pruebas de la API REST del Tutor Virtual ESUCAR (backend Spring Boot 3.4 + H2).\n\nBase URL: http://localhost:8080 (arrancar con: cd backend && gradlew bootRun)\n\nCubre: contenidos (hitos), preguntas frecuentes con filtros y entregables (GET + POST con validacion).\nLos datos son ficticios (ESUCAR) y la API no requiere token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Servicio",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health",
+            "description": "Estado del servicio. Debe responder {status: ok}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respuesta JSON', function () { pm.response.to.be.json; });",
+                  "pm.test('Servicio identificado', function () { pm.expect(pm.response.json().servicio).to.eql('Tutor ESUCAR API'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Contenidos (hitos)",
+      "item": [
+        {
+          "name": "Listar los 6 hitos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/hitos",
+            "description": "Guia metodologica completa. Debe devolver 6 hitos, cada uno con 4 criterios y 3 consejos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respuesta JSON', function () { pm.response.to.be.json; });",
+                  "pm.test('Seis hitos', function () { pm.expect(pm.response.json()).to.have.lengthOf(6); });",
+                  "pm.test('Cada hito trae criterios y consejos', function () {",
+                  "  pm.response.json().forEach(h => {",
+                  "    pm.expect(h.criterios).to.be.an('array').that.has.lengthOf(4);",
+                  "    pm.expect(h.consejos).to.be.an('array').that.has.lengthOf(3);",
+                  "  });",
+                  "});",
+                  "pm.test('Orden por id (1 al 6)', function () {",
+                  "  pm.expect(pm.response.json().map(h => h.id)).to.eql([1,2,3,4,5,6]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle del hito 3 (Metodologia)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/hitos/3",
+            "description": "Detalle de un hito por id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Hito correcto', function () { pm.expect(pm.response.json().id).to.eql(3); });",
+                  "pm.test('Tiene formato requerido', function () { pm.expect(pm.response.json().formatoRequerido).to.be.a('string').that.is.not.empty; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hito inexistente (99) → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/hitos/99",
+            "description": "El servidor responde 404 con {detail} (no una lista vacia)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('Respuesta JSON con detail', function () { pm.expect(pm.response.json().detail).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 · Preguntas frecuentes",
+      "item": [
+        {
+          "name": "Todas las preguntas (12)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/faq",
+            "description": "Banco completo: 12 preguntas (Metodologia, Citacion y Formato)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Doce preguntas', function () { pm.expect(pm.response.json()).to.have.lengthOf(12); });",
+                  "pm.test('Categorias esperadas', function () {",
+                  "  const cats = new Set(pm.response.json().map(p => p.categoria));",
+                  "  pm.expect([...cats].sort()).to.eql(['Citacion','Formato','Metodologia']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filtrar por categoria=Citacion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/faq?categoria=Citacion",
+            "description": "Filtro por categoria (3 preguntas de citacion APA 7)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Tres preguntas de citacion', function () {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.lengthOf(3);",
+                  "  data.forEach(p => pm.expect(p.categoria).to.eql('Citacion'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Categoria inexistente → lista vacia valida",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/faq?categoria=Inexistente",
+            "description": "Consulta exitosa sin coincidencias: 200 con []. No es un error."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Lista vacia valida', function () { pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 · Entregables",
+      "item": [
+        {
+          "name": "Listar entregables",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/entregables",
+            "description": "Entregables registrados, mas recientes primero (los 2 de data.sql + los que agregues con el POST)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respuesta es un arreglo', function () { pm.expect(pm.response.json()).to.be.an('array'); });",
+                  "pm.test('Cada entregable tiene estado', function () {",
+                  "  pm.response.json().forEach(e => pm.expect(e.estado).to.be.a('string'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear entregable (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Avance 3 - Metodologia\",\n  \"etapa\": \"3. Metodologia\",\n  \"descripcion\": \"Debe incluir: Contenido del capitulo, Referencias APA 7\",\n  \"fechaLimite\": 1796000000000,\n  \"estado\": \"ENVIADO\"\n}"
+            },
+            "url": "{{baseUrl}}/api/entregables",
+            "description": "Igual que la accion 'Enviar al profesor' de la app. Debe responder 201 con el id generado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('Devuelve id remoto', function () { pm.expect(pm.response.json().id).to.be.a('number'); });",
+                  "pm.test('Titulo conservado', function () { pm.expect(pm.response.json().titulo).to.eql('Avance 3 - Metodologia'); });",
+                  "pm.test('Estado normalizado', function () { pm.expect(pm.response.json().estado).to.eql('ENVIADO'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear entregable invalido → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"X\",\n  \"etapa\": \"\",\n  \"descripcion\": \"corta\",\n  \"fechaLimite\": 0\n}"
+            },
+            "url": "{{baseUrl}}/api/entregables",
+            "description": "Validacion con Bean Validation: titulo vacio, descripcion corta y fecha <= 0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('Detalle de campos invalidos', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.detail).to.eql('Datos invalidos');",
+                  "  pm.expect(body.campos).to.have.property('etapa');",
+                  "  pm.expect(body.campos).to.have.property('descripcion');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
