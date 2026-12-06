@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -25,8 +27,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Firma de release: credenciales en keystore.properties (no se versiona)
+    val propsFirma = Properties().apply {
+        val archivo = rootProject.file("keystore.properties")
+        if (archivo.exists()) archivo.inputStream().use { load(it) }
+    }
+
+    signingConfigs {
+        create("release") {
+            if (propsFirma.isNotEmpty()) {
+                storeFile = rootProject.file(propsFirma["storeFile"] as String)
+                storePassword = propsFirma["storePassword"] as String
+                keyAlias = propsFirma["keyAlias"] as String
+                keyPassword = propsFirma["keyPassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

@@ -241,6 +241,16 @@ incluido en este repositorio en la carpeta **`backend/`**. La sincronizacion ali
 **Modo offline:** las pantallas leen siempre de Room; sin red la app funciona con los datos
 ya sincronizados y muestra el error con opcion de reintentar.
 
+## 📦 APK firmado (release)
+
+```bash
+./gradlew assembleRelease
+```
+
+Genera `app/build/outputs/apk/release/app-release.apk` firmado con el keystore local
+(`keystore.properties` + `keystore/tutor-esucar.jks`, ambos **fuera del repositorio**).
+Sin ese archivo el proyecto sigue compilando en debug normalmente.
+
 ## 🧪 Pruebas
 
 `./gradlew test` — **38 pruebas JUnit, todas en verde** ✅
