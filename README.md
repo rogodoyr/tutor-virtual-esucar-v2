@@ -51,7 +51,7 @@ versión anterior consuma el backend). Todo lo anterior sigue funcionando igual.
 | 5 | **Sincronizacion de contenidos** | Boton **"Actualizar desde el servidor"** en la Guia con estados: cargando / exito / error |
 | 6 | **Enviar al profesor** | Accion POST por entregable: queda marcado **"Enviado al profesor"** (o error y reintentar) |
 | 7 | **Offline-first** | Las pantallas leen siempre de Room: sin red la app funciona igual con los datos ya sincronizados |
-| 8 | **URL configurable** | Emulador `10.0.2.2:8080` por defecto; telefono fisico con `-PapiUrl=http://IP-PC:8080/` |
+| 8 | **URL configurable** | Emulador `127.0.0.1:8080` con `adb reverse`; telefono fisico con `-PapiUrl=http://IP-PC:8080/` |
 | 9 | **Manejo de errores de red** | Se distingue HTTP (el servidor respondio con error) de IOException (no hubo conexion) con mensajes claros |
 
 ## ✨ Funcionalidades
@@ -235,16 +235,17 @@ incluido en este repositorio en la carpeta **`backend/`**. La sincronizacion ali
 
 | Dispositivo | URL |
 |---|---|
-| Emulador | `http://10.0.2.2:8080/` (por defecto, `BuildConfig.API_URL`) |
+| Emulador | `http://127.0.0.1:8080/` con `adb reverse tcp:8080 tcp:8080` (por defecto) |
 | Telefono fisico | `./gradlew assembleDebug -PapiUrl=http://IP-DE-TU-PC:8080/` (misma red WiFi) |
 
 **Emuladores API 36+ (Android 16/17):** estas imagenes bloquean las conexiones de la app a
 `10.0.2.2` (red local), aunque el backend este arriba. Solucion:
 
 ```bash
-adb reverse tcp:8080 tcp:8080
-./gradlew installDebug -PapiUrl=http://127.0.0.1:8080/
+adb reverse tcp:8080 tcp:8080   # una vez por sesion de emulador
 ```
+
+Con eso la app (URL por defecto `127.0.0.1:8080`) funciona directo al pulsar Run en Android Studio.
 
 El `adb reverse` redirige el loopback del emulador a la PC; se pierde al reiniciar el emulador,
 asi que hay que repetirlo antes de cada sesion de pruebas.
