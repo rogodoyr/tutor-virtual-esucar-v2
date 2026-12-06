@@ -19,6 +19,11 @@
 ![DataStore](https://img.shields.io/badge/DataStore-1.3.0-00599C?logo=kotlin&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit%204-4.13.2-25A162?logo=junit5&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-38%20passed-4CAF50?logo=cachet&logoColor=white)
+![Version](https://img.shields.io/badge/version-2.0%20%C2%B7%20API%20REST-blue)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.5-6DB33F?logo=springboot&logoColor=white)
+![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
+![H2](https://img.shields.io/badge/H2-Database-0B5FA5)
+![Retrofit](https://img.shields.io/badge/Retrofit-3.0.0-48B983?logo=square&logoColor=white)
 ![Duoc UC](https://img.shields.io/badge/Duoc%20UC-DSY1105-1A2B5C)
 
 </div>
@@ -31,6 +36,23 @@ Los estudiantes de **Trabajo de Titulo I, II y III** carecen de una herramienta 
 permita consultar la guia metodologica, resolver dudas de formato y citacion, y llevar el
 control de sus entregas fuera del aula. Esta app funciona como **tutor virtual** que guia paso
 a paso el proceso y reduce las consultas repetitivas a los profesores guia.
+
+## 🆕 Novedades de la versión 2 — integración con backend
+
+Esta versión conecta la app con su **API REST propia en Spring Boot** (el profe pidió que la
+versión anterior consuma el backend). Todo lo anterior sigue funcionando igual.
+
+| # | Se agrego | Detalle |
+|---|---|---|
+| 1 | **Backend Spring Boot** (`backend/`) | API REST con Java 17 + Spring Boot 3.4 + H2 en memoria. 6 hitos, 12 FAQ y entregables con datos semilla |
+| 2 | **Endpoints REST** | `GET /api/hitos`, `GET /api/hitos/{id}`, `GET /api/faq?categoria=`, `GET /api/entregables`, `POST /api/entregables` |
+| 3 | **Retrofit + Gson** | Cliente HTTP unico (`RetrofitClient`), contrato `TutorApi`, DTOs y mapeo al dominio |
+| 4 | **Room v3 (cache)** | Tablas `hitos` y `faq` como cache local + migracion 2→3 que conserva los datos existentes |
+| 5 | **Sincronizacion de contenidos** | Boton **"Actualizar desde el servidor"** en la Guia con estados: cargando / exito / error |
+| 6 | **Enviar al profesor** | Accion POST por entregable: queda marcado **"Enviado al profesor"** (o error y reintentar) |
+| 7 | **Offline-first** | Las pantallas leen siempre de Room: sin red la app funciona igual con los datos ya sincronizados |
+| 8 | **URL configurable** | Emulador `10.0.2.2:8080` por defecto; telefono fisico con `-PapiUrl=http://IP-PC:8080/` |
+| 9 | **Manejo de errores de red** | Se distingue HTTP (el servidor respondio con error) de IOException (no hubo conexion) con mensajes claros |
 
 ## ✨ Funcionalidades
 
@@ -60,6 +82,9 @@ a paso el proceso y reduce las consultas repetitivas a los profesores guia.
 | **Persistencia** | Room (SQLite) | 2.8.5 | Base de datos relacional local (entregables, usuarios) |
 | **Persistencia** | DataStore Preferences | 1.3.0 | Perfil, ajustes y sesion persistida |
 | **Red** | Retrofit + Gson | 3.0.0 / 2.13.1 | Consumo de la API REST Spring Boot |
+| **Backend** | Spring Boot (Web + Data JPA + Validation) | 3.4.5 | API REST del proyecto y persistencia |
+| **Backend** | H2 (en memoria) | 2.3.232 | Base de datos con datos semilla (`data.sql`) |
+| **Backend** | Java + Gradle | 17 / 8.14 | Lenguaje y build del backend (carpeta `backend/`) |
 | **Build** | AGP + Gradle + KSP | 9.4.1 / 9.6.0 / 2.0.2 | Compilacion, wrapper y procesamiento de Room |
 | **Testing** | JUnit 4 | 4.13.2 | 38 pruebas unitarias de validacion y autenticacion |
 
@@ -75,10 +100,15 @@ flowchart TB
         Models["Modelos de dominio"]
         Valid["Validadores testeados"]
     end
-    subgraph Data["data/ — persistencia"]
+    subgraph Data["data/ — datos"]
         Repo["Repositorios"]
-        Room[("tutor_esucar.db")]
-        DS[("perfil_ajustes")]
+        Room[("Room · tutor_esucar.db<br/>entregables · usuarios<br/>hitos · faq (cache)")]
+        DS[("DataStore · perfil_ajustes")]
+        Remote["remote/ · Retrofit<br/>TutorApi + DTOs"]
+    end
+    subgraph Backend["backend/ — Spring Boot 3.4 (Java 17)"]
+        REST["API REST<br/>/api/hitos · /api/faq · /api/entregables"]
+        H2[("H2 en memoria<br/>+ data.sql")]
     end
     Screens --> VM
     VM --> Valid
@@ -86,6 +116,36 @@ flowchart TB
     VM --> Models
     Repo --> Room
     Repo --> DS
+    Repo --> Remote
+    Remote -->|"HTTP · JSON"| REST
+    REST --> H2
+```
+
+### 🔄 Recorrido de una solicitud (ej: sincronizar la guia)
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant C as Compose
+    participant VM as GuiaViewModel
+    participant R as GuiaRepository
+    participant T as Retrofit
+    participant A as Spring Boot
+
+    U->>C: Pulsa "Actualizar desde el servidor"
+    C->>VM: sincronizar()
+    VM-->>C: sincronizando = true
+    VM->>R: sincronizar()
+    R->>T: GET api/hitos
+    T->>A: HTTP GET /api/hitos
+    A-->>T: 200 OK (JSON con 6 hitos)
+    T-->>R: List<HitoDto>
+    R->>R: guarda en Room (cache)
+    R-->>VM: ResultadoSync.Exito(6)
+    VM-->>C: mensaje "6 hitos actualizados"
+    C-->>U: lista actualizada + mensaje
+
+    Note over T,A: Si no hay red: IOException → "No se pudo conectar.<br/>Revisa tu conexion e intenta nuevamente."
 ```
 
 La UI **nunca** contiene reglas de negocio: solo muestra los mensajes que producen los
@@ -116,6 +176,16 @@ app/src/main/java/cl/esucar/tutor/
     ├── entregables/             Lista y formulario validado de entregables
     ├── perfil/                  Perfil, camara y ajustes
     └── auth/                    Login y registro institucional
+```
+
+```
+backend/                        API REST (Spring Boot 3.4 + H2 · Java 17)
+├── build.gradle.kts / settings.gradle.kts
+└── src/main/java/cl/esucar/api/
+    ├── TutorApiApplication.java
+    ├── model/                  Hito · PreguntaFaq · Entregable
+    ├── repository/             Repositorios JPA
+    └── web/                    Controladores REST + errores JSON uniformes
 ```
 
 ## 🚀 Como ejecutar
