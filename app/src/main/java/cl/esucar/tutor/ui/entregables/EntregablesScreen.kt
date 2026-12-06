@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,11 +20,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -31,10 +34,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -57,8 +63,19 @@ fun EntregablesScreen(
     viewModel: EntregablesViewModel = viewModel(factory = EntregablesViewModel.Factory)
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    val estadoSync by viewModel.sync.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(estadoSync.mensaje) {
+        val mensaje = estadoSync.mensaje
+        if (mensaje != null) {
+            snackbarHostState.showSnackbar(mensaje)
+            viewModel.limpiarMensaje()
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Mis entregables") },
@@ -130,6 +147,8 @@ fun EntregablesScreen(
                         ) {
                             TarjetaEntregable(
                                 entregable = entregable,
+                                enviando = entregable.id in estadoSync.enviando,
+                                onEnviar = { viewModel.enviarAlServidor(entregable) },
                                 onAvanzar = { viewModel.avanzarEstado(entregable) },
                                 onEliminar = { viewModel.eliminar(entregable) }
                             )
@@ -144,6 +163,8 @@ fun EntregablesScreen(
 @Composable
 private fun TarjetaEntregable(
     entregable: Entregable,
+    enviando: Boolean,
+    onEnviar: () -> Unit,
     onAvanzar: () -> Unit,
     onEliminar: () -> Unit
 ) {
@@ -182,8 +203,34 @@ private fun TarjetaEntregable(
                 }
                 Spacer(Modifier.height(8.dp))
                 EstadoChip(estado = entregable.estado)
+                if (entregable.sincronizado) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Enviado al profesor",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Column {
+                when {
+                    enviando -> Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    }
+                    !entregable.sincronizado -> IconButton(onClick = onEnviar) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Enviar al profesor",
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
                 IconButton(onClick = onAvanzar) {
                     Icon(
                         Icons.Default.CheckCircle,

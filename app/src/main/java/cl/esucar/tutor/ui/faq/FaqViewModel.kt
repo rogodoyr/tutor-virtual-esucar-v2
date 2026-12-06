@@ -9,9 +9,11 @@ import cl.esucar.tutor.TutorApp
 import cl.esucar.tutor.data.repository.FaqRepository
 import cl.esucar.tutor.domain.model.PreguntaFaq
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class FaqUiState(
     val consulta: String = "",
@@ -21,36 +23,40 @@ data class FaqUiState(
 )
 
 /**
- * Gestiona el buscador del banco de preguntas frecuentes.
- * El filtrado se calcula en la logica (repositorio), no en la UI.
+ * Buscador de preguntas frecuentes sobre la cache Room (offline-first).
+ * El filtrado se calcula en la logica, no en la interfaz.
  */
 class FaqViewModel(private val faqRepository: FaqRepository) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        FaqUiState(
-            categorias = faqRepository.categorias(),
-            resultados = faqRepository.preguntas()
-        )
+    private val consulta = MutableStateFlow("")
+    private val categoria = MutableStateFlow(FaqRepository.CATEGORIA_TODAS)
+
+    private val base: StateFlow<List<PreguntaFaq>> = faqRepository.preguntas.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList()
     )
-    val uiState: StateFlow<FaqUiState> = _uiState.asStateFlow()
 
-    fun onConsultaChange(texto: String) {
-        _uiState.update { estado ->
-            estado.copy(
-                consulta = texto,
-                resultados = faqRepository.buscar(texto, estado.categoria)
-            )
-        }
+    val uiState: StateFlow<FaqUiState> = combine(base, consulta, categoria) { lista, texto, cat ->
+        FaqUiState(
+            consulta = texto,
+            categoria = cat,
+            categorias = faqRepository.categorias(),
+            resultados = faqRepository.filtrar(lista, texto, cat)
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = FaqUiState(categorias = faqRepository.categorias())
+    )
+
+    init {
+        viewModelScope.launch { faqRepository.asegurarSemilla() }
     }
 
-    fun onCategoriaChange(categoria: String) {
-        _uiState.update { estado ->
-            estado.copy(
-                categoria = categoria,
-                resultados = faqRepository.buscar(estado.consulta, categoria)
-            )
-        }
-    }
+    fun onConsultaChange(texto: String) { consulta.value = texto }
+
+    fun onCategoriaChange(categoriaNueva: String) { categoria.value = categoriaNueva }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

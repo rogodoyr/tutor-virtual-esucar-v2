@@ -1,12 +1,23 @@
 package cl.esucar.tutor.data.repository
 
+import cl.esucar.tutor.data.local.FaqDao
+import cl.esucar.tutor.data.local.FaqEntity
+import cl.esucar.tutor.data.remote.ResultadoSync
+import cl.esucar.tutor.data.remote.TutorApi
+import cl.esucar.tutor.data.remote.mensajeParaUsuario
 import cl.esucar.tutor.domain.model.PreguntaFaq
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
- * Banco de preguntas frecuentes para orientar al estudiante en las
- * distintas etapas del proceso metodologico y del formato academico.
+ * Banco de preguntas frecuentes. Offline-first: la pantalla lee la cache
+ * Room y la API Spring Boot la actualiza al sincronizar.
  */
-class FaqRepository {
+class FaqRepository(
+    private val dao: FaqDao,
+    private val api: TutorApi
+) {
 
     companion object {
         const val CATEGORIA_TODAS = "Todas"
@@ -15,7 +26,8 @@ class FaqRepository {
         const val CATEGORIA_FORMATO = "Formato"
     }
 
-    fun preguntas(): List<PreguntaFaq> = listOf(
+    /** Contenido inicial incluido en la app (semilla y respaldo sin red). */
+    fun preguntasSemilla(): List<PreguntaFaq> = listOf(
         PreguntaFaq(
             id = 1,
             pregunta = "¿Cual es la diferencia entre objetivo general y objetivos especificos?",
@@ -118,10 +130,42 @@ class FaqRepository {
         CATEGORIA_TODAS, CATEGORIA_METODOLOGIA, CATEGORIA_CITACION, CATEGORIA_FORMATO
     )
 
-    fun buscar(texto: String, categoria: String): List<PreguntaFaq> {
+    // ---------- Cache local (Room) ----------
+
+    val preguntas: Flow<List<PreguntaFaq>> =
+        dao.observar().map { lista -> lista.map { it.aDominio() } }
+
+    suspend fun asegurarSemilla() {
+        if (dao.contar() == 0) {
+            dao.guardarTodas(preguntasSemilla().map { FaqEntity.desdeDominio(it) })
+        }
+    }
+
+    /** Sincroniza el banco completo de preguntas desde la API Spring Boot. */
+    suspend fun sincronizar(): ResultadoSync<Int> = try {
+        val respuesta = api.faq()
+        val preguntasRemotas = respuesta.body().orEmpty()
+        when {
+            !respuesta.isSuccessful ->
+                ResultadoSync.Error("El servidor respondio HTTP ${respuesta.code()}.")
+            preguntasRemotas.isEmpty() ->
+                ResultadoSync.Error("El servidor no tiene preguntas publicadas.")
+            else -> {
+                dao.guardarTodas(preguntasRemotas.map { FaqEntity.desdeDominio(it.aDominio()) })
+                ResultadoSync.Exito(preguntasRemotas.size)
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        ResultadoSync.Error(e.mensajeParaUsuario())
+    }
+
+    /** Filtro en memoria sobre la lista cacheada (texto + categoria). */
+    fun filtrar(lista: List<PreguntaFaq>, texto: String, categoria: String): List<PreguntaFaq> {
         val consulta = texto.trim().lowercase()
-        return preguntas().filter { p ->
-            val coincideCategoria = categoria == CATEGORIA_TODAS || p.categoria == categoria
+        return lista.filter { p ->
+            val coincideCategoria = categoria == CATEGORIA_TODAS || p.categoria.equals(categoria, ignoreCase = true)
             val coincideTexto = consulta.isEmpty() ||
                 p.pregunta.lowercase().contains(consulta) ||
                 p.respuesta.lowercase().contains(consulta) ||

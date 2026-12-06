@@ -6,14 +6,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.esucar.tutor.TutorApp
+import cl.esucar.tutor.data.remote.ResultadoSync
 import cl.esucar.tutor.data.repository.EntregableRepository
 import cl.esucar.tutor.domain.model.Entregable
 import cl.esucar.tutor.domain.model.EstadoEntregable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class EntregablesUiState(
@@ -23,9 +26,19 @@ data class EntregablesUiState(
     val cargando: Boolean = true
 )
 
+/** Estado del envio de entregables al servidor ("Enviar al profesor"). */
+data class EntregableSyncState(
+    val enviando: Set<Long> = emptySet(),
+    val mensaje: String? = null,
+    val esError: Boolean = false
+)
+
 class EntregablesViewModel(
     private val entregableRepository: EntregableRepository
 ) : ViewModel() {
+
+    private val _sync = MutableStateFlow(EntregableSyncState())
+    val sync: StateFlow<EntregableSyncState> = _sync.asStateFlow()
 
     private val filtro = MutableStateFlow<EstadoEntregable?>(null)
 
@@ -68,6 +81,31 @@ class EntregablesViewModel(
         viewModelScope.launch {
             entregableRepository.eliminar(entregable)
         }
+    }
+
+    /**
+     * POST /api/entregables. Si el servidor confirma, la tarjeta queda
+     * marcada como enviada; si falla (sin red o HTTP), se muestra el mensaje.
+     */
+    fun enviarAlServidor(entregable: Entregable) {
+        if (entregable.sincronizado || entregable.id in _sync.value.enviando) return
+        viewModelScope.launch {
+            _sync.update { it.copy(enviando = it.enviando + entregable.id, mensaje = null) }
+            val resultado = entregableRepository.enviarAlServidor(entregable)
+            _sync.update { estado ->
+                val limpio = estado.copy(enviando = estado.enviando - entregable.id)
+                when (resultado) {
+                    is ResultadoSync.Exito ->
+                        limpio.copy(mensaje = "Entregable enviado al profesor (registro ${resultado.dato})", esError = false)
+                    is ResultadoSync.Error ->
+                        limpio.copy(mensaje = resultado.mensaje, esError = true)
+                }
+            }
+        }
+    }
+
+    fun limpiarMensaje() {
+        _sync.update { it.copy(mensaje = null) }
     }
 
     companion object {

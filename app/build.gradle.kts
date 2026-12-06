@@ -12,6 +12,11 @@ android {
 
     defaultConfig {
         applicationId = "cl.esucar.tutor"
+
+        // URL del backend Spring Boot. Por defecto, el emulador accede a la PC via 10.0.2.2.
+        // Para un telefono fisico: ./gradlew assembleDebug -PapiUrl=http://192.168.1.X:8080/
+        val apiUrl = (findProperty("apiUrl") as String?) ?: "http://10.0.2.2:8080/"
+        buildConfigField("String", "API_URL", "\"$apiUrl\"")
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -34,6 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -54,6 +60,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.gson)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

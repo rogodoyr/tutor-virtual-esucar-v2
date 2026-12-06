@@ -1,14 +1,27 @@
 package cl.esucar.tutor.data.repository
 
+import cl.esucar.tutor.data.local.HitoDao
+import cl.esucar.tutor.data.local.HitoEntity
+import cl.esucar.tutor.data.remote.ResultadoSync
+import cl.esucar.tutor.data.remote.TutorApi
+import cl.esucar.tutor.data.remote.mensajeParaUsuario
 import cl.esucar.tutor.domain.model.Etapa
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
- * Guia metodologica paso a paso del Trabajo de Titulo.
- * Contenido local (sin conexion), alineado al caso ESUCAR.
+ * Guia metodologica del Trabajo de Titulo.
+ * Offline-first: la pantalla lee siempre desde Room (cache); la API Spring Boot
+ * alimenta esa cache cuando el usuario sincroniza.
  */
-class GuiaRepository {
+class GuiaRepository(
+    private val dao: HitoDao,
+    private val api: TutorApi
+) {
 
-    fun etapas(): List<Etapa> = listOf(
+    /** Contenido inicial incluido en la app (sirve como semilla y respaldo sin red). */
+    fun etapasSemilla(): List<Etapa> = listOf(
         Etapa(
             id = 1,
             titulo = "1. Planteamiento del problema",
@@ -137,5 +150,42 @@ class GuiaRepository {
         )
     )
 
-    fun etapaPorId(id: Int): Etapa? = etapas().firstOrNull { it.id == id }
+    fun etapaPorId(id: Int): Etapa? = etapasSemilla().firstOrNull { it.id == id }
+
+    // ---------- Cache local (Room) ----------
+
+    val etapas: Flow<List<Etapa>> =
+        dao.observar().map { lista -> lista.map { it.aDominio() } }
+
+    /** Si la cache esta vacia (primer inicio), carga la semilla local. */
+    suspend fun asegurarSemilla() {
+        if (dao.contar() == 0) {
+            dao.guardarTodos(etapasSemilla().map { HitoEntity.desdeDominio(it) })
+        }
+    }
+
+    // ---------- Sincronizacion con la API Spring Boot ----------
+
+    /**
+     * Descarga los hitos desde el servidor y actualiza la cache.
+     * Devuelve cuantos hitos se sincronizaron o un mensaje de error legible.
+     */
+    suspend fun sincronizar(): ResultadoSync<Int> = try {
+        val respuesta = api.hitos()
+        val hitos = respuesta.body().orEmpty()
+        when {
+            !respuesta.isSuccessful ->
+                ResultadoSync.Error("El servidor respondio HTTP ${respuesta.code()}.")
+            hitos.isEmpty() ->
+                ResultadoSync.Error("El servidor no tiene hitos publicados.")
+            else -> {
+                dao.guardarTodos(hitos.map { HitoEntity.desdeDominio(it.aDominio()) })
+                ResultadoSync.Exito(hitos.size)
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        ResultadoSync.Error(e.mensajeParaUsuario())
+    }
 }

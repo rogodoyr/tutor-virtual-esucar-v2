@@ -47,7 +47,7 @@ class EntregableFormViewModel(
     private val _uiState = MutableStateFlow(EntregableFormState())
     val uiState: StateFlow<EntregableFormState> = _uiState.asStateFlow()
 
-    fun etapasDisponibles(): List<String> = guiaRepository.etapas().map { it.titulo }
+    fun etapasDisponibles(): List<String> = guiaRepository.etapasSemilla().map { it.titulo }
 
     fun onTituloChange(valor: String) = actualizar { it.copy(titulo = valor) }
     fun onEtapaChange(valor: String) = actualizar { it.copy(etapa = valor) }

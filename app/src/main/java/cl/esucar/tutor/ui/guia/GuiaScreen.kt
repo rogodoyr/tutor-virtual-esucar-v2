@@ -22,7 +22,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.esucar.tutor.domain.model.Etapa
 
@@ -46,7 +49,8 @@ fun GuiaScreen(
     onEtapaClick: (Int) -> Unit,
     viewModel: GuiaViewModel = viewModel(factory = GuiaViewModel.Factory)
 ) {
-    val etapas = viewModel.etapas()
+    val etapas by viewModel.etapas.collectAsStateWithLifecycle()
+    val estadoSync by viewModel.sync.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -72,6 +76,33 @@ fun GuiaScreen(
                         "el formato requerido y los criterios de evaluacion.",
                     style = MaterialTheme.typography.bodyMedium
                 )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = viewModel::sincronizar,
+                    enabled = !estadoSync.sincronizando,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (estadoSync.sincronizando) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Actualizando desde el servidor...")
+                    } else {
+                        Text("Actualizar desde el servidor")
+                    }
+                }
+                AnimatedVisibility(visible = estadoSync.mensaje != null) {
+                    Text(
+                        estadoSync.mensaje ?: "",
+                        color = if (estadoSync.esError) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
             }
 

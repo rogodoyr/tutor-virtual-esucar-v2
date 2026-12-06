@@ -24,4 +24,7 @@ interface EntregableDao {
 
     @Delete
     suspend fun eliminar(entregable: EntregableEntity)
+
+    @Query("UPDATE entregables SET sincronizado = :sincronizado, idRemoto = :idRemoto WHERE id = :id")
+    suspend fun actualizarSincronizacion(id: Long, sincronizado: Boolean, idRemoto: Long?)
 }

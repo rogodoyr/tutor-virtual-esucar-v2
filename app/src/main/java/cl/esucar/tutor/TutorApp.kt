@@ -3,6 +3,7 @@ package cl.esucar.tutor
 import android.app.Application
 import android.content.Context
 import cl.esucar.tutor.data.datastore.PerfilDataStore
+import cl.esucar.tutor.data.remote.RetrofitClient
 import cl.esucar.tutor.data.local.TutorDatabase
 import cl.esucar.tutor.data.repository.EntregableRepository
 import cl.esucar.tutor.data.repository.FaqRepository
@@ -21,7 +22,7 @@ class TutorApp : Application() {
     val database: TutorDatabase by lazy { TutorDatabase.obtener(this) }
 
     val entregableRepository: EntregableRepository by lazy {
-        EntregableRepository(database.entregableDao())
+        EntregableRepository(database.entregableDao(), RetrofitClient.api)
     }
 
     val perfilDataStore: PerfilDataStore by lazy { PerfilDataStore(this) }
@@ -30,9 +31,13 @@ class TutorApp : Application() {
         UsuarioRepository(database.usuarioDao())
     }
 
-    val guiaRepository: GuiaRepository by lazy { GuiaRepository() }
+    val guiaRepository: GuiaRepository by lazy {
+        GuiaRepository(database.hitoDao(), RetrofitClient.api)
+    }
 
-    val faqRepository: FaqRepository by lazy { FaqRepository() }
+    val faqRepository: FaqRepository by lazy {
+        FaqRepository(database.faqDao(), RetrofitClient.api)
+    }
 
     override fun onCreate() {
         super.onCreate()

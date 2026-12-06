@@ -18,7 +18,9 @@ data class EntregableEntity(
     val descripcion: String,
     val fechaLimite: Long,
     val estado: String,
-    val recordatorioActivo: Boolean
+    val recordatorioActivo: Boolean,
+    val sincronizado: Boolean = false,
+    val idRemoto: Long? = null
 ) {
     fun aDominio(): Entregable = Entregable(
         id = id,
@@ -27,7 +29,9 @@ data class EntregableEntity(
         descripcion = descripcion,
         fechaLimite = fechaLimite,
         estado = EstadoEntregable.desdeTexto(estado),
-        recordatorioActivo = recordatorioActivo
+        recordatorioActivo = recordatorioActivo,
+        sincronizado = sincronizado,
+        idRemoto = idRemoto
     )
 
     companion object {
@@ -38,7 +42,9 @@ data class EntregableEntity(
             descripcion = e.descripcion,
             fechaLimite = e.fechaLimite,
             estado = e.estado.name,
-            recordatorioActivo = e.recordatorioActivo
+            recordatorioActivo = e.recordatorioActivo,
+            sincronizado = e.sincronizado,
+            idRemoto = e.idRemoto
         )
     }
 }

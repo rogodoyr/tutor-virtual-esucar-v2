@@ -24,7 +24,9 @@ data class Entregable(
     val descripcion: String,
     val fechaLimite: Long,
     val estado: EstadoEntregable = EstadoEntregable.POR_INICIAR,
-    val recordatorioActivo: Boolean = false
+    val recordatorioActivo: Boolean = false,
+    val sincronizado: Boolean = false,
+    val idRemoto: Long? = null
 )
 
 data class Etapa(
