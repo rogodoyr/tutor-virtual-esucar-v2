@@ -158,6 +158,7 @@ class FaqRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        android.util.Log.e("TutorApi", "Error al sincronizar FAQ", e)
         ResultadoSync.Error(e.mensajeParaUsuario())
     }
 

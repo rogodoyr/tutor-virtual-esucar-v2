@@ -186,6 +186,7 @@ class GuiaRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        android.util.Log.e("TutorApi", "Error al sincronizar hitos", e)
         ResultadoSync.Error(e.mensajeParaUsuario())
     }
 }

@@ -238,6 +238,17 @@ incluido en este repositorio en la carpeta **`backend/`**. La sincronizacion ali
 | Emulador | `http://10.0.2.2:8080/` (por defecto, `BuildConfig.API_URL`) |
 | Telefono fisico | `./gradlew assembleDebug -PapiUrl=http://IP-DE-TU-PC:8080/` (misma red WiFi) |
 
+**Emuladores API 36+ (Android 16/17):** estas imagenes bloquean las conexiones de la app a
+`10.0.2.2` (red local), aunque el backend este arriba. Solucion:
+
+```bash
+adb reverse tcp:8080 tcp:8080
+./gradlew installDebug -PapiUrl=http://127.0.0.1:8080/
+```
+
+El `adb reverse` redirige el loopback del emulador a la PC; se pierde al reiniciar el emulador,
+asi que hay que repetirlo antes de cada sesion de pruebas.
+
 **Modo offline:** las pantallas leen siempre de Room; sin red la app funciona con los datos
 ya sincronizados y muestra el error con opcion de reintentar.
 

@@ -57,6 +57,7 @@ class EntregableRepository(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        android.util.Log.e("TutorApi", "Error al enviar entregable", e)
         ResultadoSync.Error(e.mensajeParaUsuario())
     }
 }
